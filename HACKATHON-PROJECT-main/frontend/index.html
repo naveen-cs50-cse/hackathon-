@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#020617" />
+    <title>ExposureGuard — Real-Time Threat Intel</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+
+    <style>
+      /* Grid helper for the Live Feed */
+      .live-feed-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 1.5rem;
+        margin-top: 1rem;
+      }
+      /* Ensure code blocks are readable */
+      pre {
+        scrollbar-width: thin;
+        scrollbar-color: var(--blue) transparent;
+      }
+      pre::-webkit-scrollbar {
+        height: 4px;
+      }
+      pre::-webkit-scrollbar-thumb {
+        background: var(--blue);
+        border-radius: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="noise"></div>
+
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon">⬡</span>
+        <span class="brand-name">ExposureGuard</span>
+      </div>
+
+      <div class="scan-wrap">
+        <div class="input-shell">
+          <span class="input-prefix">→</span>
+          <input
+            id="domainInput"
+            type="text"
+            placeholder="domain.com or IP address"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+        <button class="btn-scan" id="scanBtn" onclick="handleScan()">
+          <span class="btn-text">START SCAN</span>
+          <span class="btn-glow"></span>
+        </button>
+      </div>
+
+      <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()">
+        <span id="themeIcon">☀️</span>
+      </button>
+    </header>
+
+    <main class="main" id="mainContent">
+      <section class="hero" id="heroSection">
+        <div class="hero-label">REAL-TIME THREAT INTEL</div>
+        <h1 class="hero-title">
+          Exposure detection and risk analysis.<br />
+          <span class="hero-accent">Identify vulnerabilities in seconds.</span>
+        </h1>
+        <p class="hero-sub">
+          Enter a target above to initiate a multi-vector scan across DNS, SSL,
+          Ports, and Threat Databases.
+        </p>
+      </section>
+
+      <div
+        class="alert-banner error-banner"
+        id="errorBanner"
+        style="display: none"
+      ></div>
+
+      <div class="loading-state" id="loadingState" style="display: none">
+        <div class="loader-ring"></div>
+        <div class="loader-text">
+          <span class="loader-label" id="statusLabel"
+            >ESTABLISHING STREAM...</span
+          >
+          <span class="loader-domain" id="loadingDomain"></span>
+        </div>
+        <div class="loader-steps">
+          <div class="lstep" id="lstep1">Resolving Network Path</div>
+          <div class="lstep" id="lstep2">Querying Global Databases</div>
+          <div class="lstep" id="lstep3">Calculating Risk Matrix</div>
+          <div class="lstep" id="lstep4">Finalizing AI Analysis</div>
+        </div>
+      </div>
+
+      <div class="results" id="results" style="display: none">
+        <div class="top-grid">
+          <div class="card score-card">
+            <div class="card-eyebrow">RISK ASSESSMENT</div>
+            <div class="score-display">
+              <div class="score-ring-wrap">
+                <svg class="score-ring" viewBox="0 0 120 120">
+                  <defs>
+                    <linearGradient id="scoreGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#4ade80"/>
+                      <stop offset="50%" stop-color="#fbbf24"/>
+                      <stop offset="100%" stop-color="#f87171"/>
+                    </linearGradient>
+                  </defs>
+                  <circle class="ring-bg" cx="60" cy="60" r="50" />
+                  <circle
+                    class="ring-fill"
+                    id="ringFill"
+                    cx="60"
+                    cy="60"
+                    r="50"
+                    stroke="url(#scoreGradient)"
+                    stroke-dasharray="314"
+                    stroke-dashoffset="314"
+                  />
+                </svg>
+                <div class="score-number" id="scoreNumber">
+                  <span id="riskLoader">...</span>
+                </div>
+              </div>
+              <div class="score-meta">
+                <div class="risk-badge" id="riskBadge">Loading...</div>
+                <div class="gauge-wrap">
+                  <div class="gauge-track">
+                    <div
+                      class="gauge-bar"
+                      id="gaugeBar"
+                      style="width: 0%"
+                    ></div>
+                  </div>
+                  <div class="gauge-labels">
+                    <span>Low</span><span>Medium</span><span>High</span>
+                  </div>
+                </div>
+                <div class="score-domain" id="scoreDomain"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stats-col">
+            <div class="card stat-card">
+              <div class="stat-icon blue">⬡</div>
+              <div class="stat-body">
+                <div class="stat-value blue" id="infoIp">0.0.0.0</div>
+                <div class="stat-label">Target IP</div>
+              </div>
+            </div>
+            <div class="card stat-card">
+              <div class="stat-icon red-icon">◈</div>
+              <div class="stat-body">
+                <div class="stat-value red" id="statPortsVal">0</div>
+                <div class="stat-label">Open Ports</div>
+              </div>
+            </div>
+            <div class="card stat-card">
+              <div class="stat-icon yellow-icon">◉</div>
+              <div class="stat-body">
+                <div class="stat-value yellow" id="statAbuseVal">0%</div>
+                <div class="stat-label">Abuse Score</div>
+              </div>
+            </div>
+            <div class="card stat-card">
+              <div class="stat-icon green">🛡</div>
+              <div class="stat-body">
+                <div class="stat-value green" id="infoStatus">CLEAR</div>
+                <div class="stat-label">System Health</div>
+              </div>
+            </div>
+
+
+            <div class="card stat-card">
+  <div class="stat-icon blue">🌐</div>
+  <div class="stat-body">
+    <div class="stat-value blue" id="statSubdomainsVal">0</div>
+    <div class="stat-label">Subdomains</div>
+  </div>
+</div>
+          </div>
+        </div>
+
+        <div class="ai-verdict" id="aiVerdict">
+          <div class="ai-chip">🤖 AI ANALYSIS</div>
+          <div class="ai-text" id="aiText">Awaiting backend stream...</div>
+        </div>
+
+        <div class="chat-card" id="chatCard">
+          <div class="chat-header">
+            <div>
+              <div class="chat-title">Chat with the assistant</div>
+              <div class="chat-subtitle">Ask about the scan findings and get remediation tips.</div>
+            </div>
+          </div>
+          <div class="chat-messages" id="chatMessages">
+            <div class="chat-message assistant">
+              <div class="chat-bubble">
+                <strong>Assistant:</strong> Hi! Ask me anything about the scan results or request guidance.
+              </div>
+            </div>
+          </div>
+          <div class="chat-input-row">
+            <input id="chatInput" type="text" placeholder="Send a question..." autocomplete="off" />
+            <button class="btn-scan" id="chatSendBtn" onclick="handleChatSend()">SEND</button>
+          </div>
+        </div>
+
+        <div class="panel-title" style="margin: 20px 0 10px 0">
+          Live Intelligence Feed
+        </div>
+        <div id="liveFeed" class="live-feed-grid"></div>
+
+        <div class="tab-bar">
+          <button
+            class="tab active"
+            data-tab="overview"
+            onclick="switchTab('overview', this)"
+          >
+            OVERVIEW
+          </button>
+          <!-- <button class="tab" data-tab="technical" onclick="switchTab('technical', this)">TECHNICAL</button> -->
+        </div>
+
+        <div class="card tab-panel active" id="tab-overview">
+          <div class="panel-title">Asset Location & Provider</div>
+          <div class="info-grid">
+            <div class="info-item">
+              <span class="info-key">Location</span>
+              <span class="info-val" id="infoLocation">—</span>
+            </div>
+            <div class="info-item">
+              <span class="info-key">ISP / Provider</span>
+              <span class="info-val" id="infoIsp">—</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card tab-panel" id="tab-technical" style="display: none">
+          <div class="panel-title">Service Discovery</div>
+          <div class="ports-list" id="portsList"></div>
+        </div>
+
+        <div class="accordion-row">
+          <div class="card accordion open" id="accordBreakdown">
+            <div class="accordion-head">
+              <span class="accordion-title">Risk Breakdown</span>
+            </div>
+            <div
+              class="accordion-body"
+              style="
+                max-height: 1000px;
+                overflow: visible;
+                border-top: 1px solid var(--border);
+              "
+            >
+              <div class="breakdown-list">
+
+  <div class="breakdown-item">
+    <span class="breakdown-label">Headers <span id="valHeaders">0</span></span>
+    <div class="breakdown-bar">
+      <div class="breakdown-fill red-fill" id="bdHeaders"></div>
+    </div>
+  </div>
+
+  <div class="breakdown-item">
+    <span class="breakdown-label">DNS <span id="valDNS">0</span></span>
+    <div class="breakdown-bar">
+      <div class="breakdown-fill orange-fill" id="bdDNS"></div>
+    </div>
+  </div>
+
+  <div class="breakdown-item">
+    <span class="breakdown-label">Ports <span id="valPorts">0</span></span>
+    <div class="breakdown-bar">
+      <div class="breakdown-fill red-fill" id="bdPorts"></div>
+    </div>
+  </div>
+
+  <div class="breakdown-item">
+    <span class="breakdown-label">Abuse <span id="valAbuse">0</span></span>
+    <div class="breakdown-bar">
+      <div class="breakdown-fill orange-fill" id="bdAbuse"></div>
+    </div>
+  </div>
+
+  <div class="breakdown-item">
+    <span class="breakdown-label">SSL <span id="valSSL">0</span></span>
+    <div class="breakdown-bar">
+      <div class="breakdown-fill green-fill" id="bdSSL"></div>
+    </div>
+  </div>
+
+</div>
+            </div>
+          </div>
+
+          <div class="card accordion open" id="accordSuggestions">
+            <div class="accordion-head">
+              <span class="accordion-title">Recommendations</span>
+            </div>
+            <div
+              class="accordion-body"
+              style="
+                max-height: 1000px;
+                overflow: visible;
+                border-top: 1px solid var(--border);
+              "
+            >
+              <div class="suggest-grid">
+                <div class="sug-card">
+                  <div class="sug-icon">🔒</div>
+                  <div>
+                    <div class="sug-title">HSTS/CSP Headers</div>
+                    <div class="sug-desc">
+                      Missing security headers detected in backend response.
+                    </div>
+                  </div>
+                </div>
+                <div class="sug-card">
+                  <div class="sug-icon">🛡</div>
+                  <div>
+                    <div class="sug-title">Credential Audit</div>
+                    <div class="sug-desc">
+                      Check for leaked credentials in public repositories.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="panel-title">Session History</div>
+          <div class="history-list" id="historyList">
+            <div class="history-empty">No data processed yet.</div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script src="script.js"></script>
+  </body>
+</html>
